@@ -804,7 +804,7 @@
         var sub = k === 'tr' ? (p.note ? 'ย้ายไป ' + p.note : 'ไม่ระบุหน่วยปลายทาง') : '';
         h += '<div class="lrow"><span style="width:28px;font-size:12px;color:#8A857C;text-align:right;flex:none">' + (i + 1) + '</span><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:14px;line-height:1.4">' + esc(p.name) + '</span>' + (sub ? '<span style="font-size:12px;color:#8A857C">' + esc(sub) + '</span>' : '') + '</div>' +
           (home(p) !== k ? '<button type="button" class="del" style="color:#5D5A54;padding:0 12px;font-size:13px" data-act="ret" data-v="' + esc(p.key) + '">' + (RET[k] || 'นำออก') + '</button>' : '') +
-          (/^n/.test(p.key) ? '<button type="button" class="del" style="padding:0 12px;font-size:13px" data-act="delperson" data-v="' + esc(p.key) + '">ลบ</button>' : '') + '</div>';
+          (E.CORE.indexOf(p.key) < 0 ? '<button type="button" class="del" style="padding:0 12px;font-size:13px" data-act="delperson" data-v="' + esc(p.key) + '">ลบ</button>' : '') + '</div>';
       });
       h += '</div></section>';
     });
@@ -940,7 +940,7 @@
     }
     else if (a === 'ret') mutate(function () { var p = st.byKey[v]; p.section = home(p); p.note = ''; });
     else if (a === 'delperson') {
-      if (!confirm('ลบชื่อนี้ออกจากระบบ?')) return;
+      if (!confirm('ลบชื่อนี้ออกจากระบบ? (ถ้าแค่ปรับย้าย ให้ใช้ "ย้ายเข้า" ที่การ์ดปรับย้ายแทน)')) return;
       mutate(function () { st.data.people = st.data.people.filter(function (p) { return p.key !== v; }); st.data.leaves = st.data.leaves.filter(function (l) { return l.key !== v; }); st.data.config.dong = (st.data.config.dong || []).filter(function (g) { return g.key !== v; }); st.data.config.swap = (st.data.config.swap || []).filter(function (w) { return w.a !== v && w.b !== v; }); });
     }
     else if (a === 'chpw') {
