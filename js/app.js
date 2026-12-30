@@ -10,7 +10,7 @@
   var st = {
     data: null, model: null, tab: 'view', mkey: null, sel: 1, q: '', statM: 'all',
     token: null, adminErr: '', busy: false, saveMsg: '',
-    form: { leaveKeys: [], lvq: '', leaveType: 'ลา', from: '', to: '', nName: '', nDest: 'rotw', nErr: '', pick: { tr: '', ch: '', ltc: '', mis: '' }, trNote: '', dKey: '', dFrom: '', dTo: '', oldPw: '', newPw: '', pwMsg: '' }
+    form: { leaveKeys: [], lvq: '', leaveType: 'ลา', from: '', to: '', nName: '', nDest: 'rotw', nErr: '', pick: { tr: '', ch: '', ltc: '', mis: '' }, trNote: '', dKey: '', dFrom: '', dTo: '', swA: '', swDa: '', swB: '', swDb: '', oldPw: '', newPw: '', pwMsg: '' }
   };
   try { st.token = sessionStorage.getItem('dr_token') || null; } catch (e) {}
 
@@ -69,7 +69,7 @@
     st.saveMsg = 'กำลังบันทึก…'; paintSaveMsg();
     saveChain = saveChain.then(function () {
       return api('save', { token: st.token, rev: st.data.rev, people: st.data.people, leaves: st.data.leaves, config: st.data.config }).then(function (r) {
-        if (r.ok) { if (!DEMO && !r.dong && (st.data.config.dong || []).length) toast('หลังบ้านยังไม่รองรับดองเวร ข้อมูลดองเวรจะไม่ถูกบันทึก กรุณาอัปเดตโค้ด Apps Script', 6000); st.data.rev = r.rev; st.saveMsg = 'บันทึกแล้ว'; paintSaveMsg(); scheduleSync(false); return; }
+        if (r.ok) { if (!DEMO && (!r.dong || !r.swap) && ((st.data.config.dong || []).length || (st.data.config.swap || []).length)) toast('หลังบ้านยังไม่รองรับดองเวร/สลับเวรครบ ข้อมูลจะไม่ถูกบันทึก กรุณาอัปเดตโค้ด Apps Script', 6000); st.data.rev = r.rev; st.saveMsg = 'บันทึกแล้ว'; paintSaveMsg(); scheduleSync(false); return; }
         if (r.error === 'unauthorized') { doLogout(true); toast('หมดเวลาเข้าสู่ระบบ กรุณาใส่รหัสใหม่'); return; }
         if (r.error === 'stale' && r.state) { setData(r.state); st.saveMsg = ''; render(); toast('มีการแก้ไขจากที่อื่น โหลดข้อมูลล่าสุดแล้ว ลองทำรายการอีกครั้ง', 4200); return; }
         st.saveMsg = 'บันทึกไม่สำเร็จ'; paintSaveMsg();
@@ -142,7 +142,7 @@
       '<span class="legpill"><span class="pill sv">สว.</span>สิบเวร</span><span class="legpill"><span class="pill sp">สว./ผช.</span>สิบเวร + ผู้ช่วย</span>' +
       '<span class="legpill"><span class="pill bk">เวร</span>เวร บก.ร้อย</span><span class="legpill"><span class="pill lv">ลา</span>ลา</span><span class="legpill"><span class="pill bz">กิจ</span>ลากิจ</span><span class="legpill"><span class="pill sv dg">ดอง</span>ดองเวร</span><span class="legpill"><span class="pill sp">ผช.</span>ผช. อย่างเดียว (วันดอง)</span></section>';
     h += headcountCard();
-    h += dongCard() + leaveCard('ลา', 'รายชื่อลา') + leaveCard('ลากิจ', 'รายชื่อลากิจ');
+    h += dongCard() + swapCard() + leaveCard('ลา', 'รายชื่อลา') + leaveCard('ลากิจ', 'รายชื่อลากิจ');
     h += listCards();
     h += '<footer style="font-size:12px;color:#8A857C;line-height:1.6;padding:8px 8px 0 8px">' + (M.draft ? 'ตารางเดือนนี้เป็นร่าง คำนวณจากกฎหมุนเวียนตามลำดับรายชื่อ ชุดสลับ 4 คนสลับบทบาทสิบเวร/เวร บก.ร้อย ทุกเดือน คนลาถูกตัดออกและกลับเข้าคิวอัตโนมัติ · ตารางอาจเปลี่ยนเมื่อแอดมินปรับรายชื่อ' : 'ข้อมูล พ.ย. จากตารางที่จัดไว้แล้ว · แอดมินเป็นผู้อัปเดตตาราง') + '</footer>';
     return h;
@@ -394,10 +394,10 @@
   }
   function dongAdminHtml() {
     var f = st.form;
-    var options = st.data.people.filter(function (p) { return !p.core && E.CORE.indexOf(p.key) < 0 && p.section !== 'tr'; }).sort(function (a, b) { return a.ord - b.ord; })
-      .map(function (p) { return { id: p.key, label: p.name + ' · ' + SEC_LABEL[p.section] }; });
+    var options = st.data.people.filter(function (p) { return p.section !== 'tr'; }).sort(function (a, b) { return ((E.CORE.indexOf(a.key) < 0 ? 1 : 0) - (E.CORE.indexOf(b.key) < 0 ? 1 : 0)) || (a.ord - b.ord); })
+      .map(function (p) { return { id: p.key, label: p.name + ' · ' + (E.CORE.indexOf(p.key) >= 0 ? 'ชุดสลับ 4 คน' : SEC_LABEL[p.section]) }; });
     var ok = f.dKey && f.dFrom && f.dTo && f.dTo >= f.dFrom;
-    var h = '<section class="card" style="gap:14px"><div><h2 style="margin:0;font-family:\'Noto Serif Thai\',serif;font-size:20px;font-weight:600">ดองเวร</h2><div style="margin-top:4px;font-size:13px;line-height:1.5;color:#8A857C">เลือกชื่อและวันที่ ระบบให้คนนั้นขึ้น สว. แทนคิวในวันนั้น คนที่ถึงคิวเดิมจะขยับไปรอบถัดไป ไม่ใช้กับ 4 คนชุดสลับ และวันของชุด 4 คนจะถูกข้าม</div></div>' +
+    var h = '<section class="card" style="gap:14px"><div><h2 style="margin:0;font-family:\'Noto Serif Thai\',serif;font-size:20px;font-weight:600">ดองเวร</h2><div style="margin-top:4px;font-size:13px;line-height:1.5;color:#8A857C">เลือกชื่อและวันที่ ระบบให้คนนั้นขึ้น สว. แทนคิวในวันนั้น คนที่ถึงคิวเดิมจะขยับไปรอบถัดไป เลือก 4 คนชุดสลับได้ด้วย แต่วันที่เป็นเวรของชุดสลับเองจะถูกข้าม</div></div>' +
       '<select class="fld" id="dgk">' + opt(options, f.dKey, 'เลือกชื่อ') + '</select>' +
       '<div style="display:flex;gap:12px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px"><label for="dgf" style="font-size:14px;font-weight:500;color:#5D5A54">ตั้งแต่วันที่</label><input id="dgf" class="fld" type="date" value="' + esc(f.dFrom) + '" min="2026-12-01"></div>' +
       '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px"><label for="dgt" style="font-size:14px;font-weight:500;color:#5D5A54">ถึงวันที่</label><input id="dgt" class="fld" type="date" value="' + esc(f.dTo) + '" min="2026-12-01"></div></div>' +
@@ -408,6 +408,65 @@
     items.forEach(function (g) {
       var ds = dongDays(g);
       h += '<div class="lrow" style="justify-content:space-between"><div style="display:flex;flex-direction:column;gap:3px;min-width:0"><span style="font-size:15px;font-weight:600">' + esc(nm(g.key)) + '</span><span style="font-size:13px;color:#5D5A54">' + dongRange(g) + ' · ขึ้นจริง ' + ds.length + ' วัน' + (ds.length ? ' (' + ds.join(', ') + ')' : '') + '</span></div><button type="button" class="del" data-act="deldong" data-v="' + esc(g.id) + '">ลบ</button></div>';
+    });
+    return h + '</section>';
+  }
+
+  /* ----- สลับเวร ----- */
+  function swapList() { return (st.data.config.swap || []).slice().sort(function (a, b) { var x = a.da || a.db || '', y = b.da || b.db || ''; return x < y ? -1 : (x > y ? 1 : 0); }); }
+  // วันที่คนนี้มีเวรขึ้นจริงล่วงหน้า (หลังวันที่ล็อก) ให้เลือกสลับ
+  function dutyDates(key) {
+    var t = todayAbsInfo(), a0 = E.absOfIso(iso(t.y, t.m, t.d)), lk = st.data.config.lock, lo = lk && lk.upTo ? E.absOfIso(lk.upTo) : 0, out = [];
+    st.months.forEach(function (M) {
+      if (!M.draft) return;
+      for (var d = 1; d <= M.N; d++) {
+        var a = M.base + d, v = M.svD[d];
+        if (a < a0 || a <= lo || !v || (v.id !== key && v.ast !== key)) continue;
+        out.push({ id: iso(M.y, M.m, d), label: thDate(iso(M.y, M.m, d)) + (v.ast === key ? ' · ผช.' : ' · สว.') });
+      }
+    });
+    return out.slice(0, 60);
+  }
+  function swapText(w) {
+    return esc(nm(w.a)) + (w.da ? ' (' + thDate(w.da) + ')' : '') + ' ⇄ ' + esc(nm(w.b)) + (w.db ? ' (' + thDate(w.db) + ')' : ' · รับเวรแทน');
+  }
+  function swapOk(w) {
+    var okA = false, okB = !w.db;
+    st.months.forEach(function (M) {
+      if (!M.draft) return;
+      for (var d = 1; d <= M.N; d++) {
+        var v = M.svD[d], di = iso(M.y, M.m, d);
+        if (v && w.da === di && (v.id === w.b || v.ast === w.b)) okA = true;
+        if (v && w.db && w.db === di && (v.id === w.a || v.ast === w.a)) okB = true;
+      }
+    });
+    return okA && okB;
+  }
+  function swapCard() {
+    var items = swapList();
+    if (!items.length) return '';
+    var h = '<section class="card"><div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><h2 style="margin:0;font-family:\'Noto Serif Thai\',serif;font-size:19px;font-weight:600">รายชื่อสลับเวร</h2><span style="font-size:13px;color:#8A857C">' + items.length + ' รายการ</span></div><div style="max-height:320px;overflow-y:auto">';
+    items.forEach(function (w, i) {
+      h += '<div class="lrow" style="padding:9px 2px"><span style="width:28px;font-size:12px;color:#8A857C;text-align:right;flex:none">' + (i + 1) + '</span><div style="flex:1;min-width:0;font-size:14px;line-height:1.5">' + swapText(w) + '</div></div>';
+    });
+    return h + '</div></section>';
+  }
+  function swapAdminHtml() {
+    var f = st.form;
+    var people = st.data.people.filter(function (p) { return p.section !== 'tr'; }).sort(function (a, b) { return ((E.CORE.indexOf(a.key) < 0 ? 1 : 0) - (E.CORE.indexOf(b.key) < 0 ? 1 : 0)) || (a.ord - b.ord); })
+      .map(function (p) { return { id: p.key, label: p.name + ' · ' + (E.CORE.indexOf(p.key) >= 0 ? 'ชุดสลับ 4 คน' : SEC_LABEL[p.section]) }; });
+    var da = f.swA ? dutyDates(f.swA) : [], db = f.swB ? dutyDates(f.swB) : [];
+    var ok = f.swA && f.swB && f.swA !== f.swB && f.swDa;
+    var h = '<section class="card" style="gap:14px"><div><h2 style="margin:0;font-family:\'Noto Serif Thai\',serif;font-size:20px;font-weight:600">สลับเวร</h2><div style="margin-top:4px;font-size:13px;line-height:1.5;color:#8A857C">เลือกคนที่ 1 กับวันที่เขาเข้าเวร แล้วเลือกคนที่ 2 กับวันที่เขาเข้าเวร ระบบสลับตัวให้ทั้งสองวัน ถ้าคนที่ 2 ไม่ต้องไปเข้าเวรแทน เลือก "รับเวรแทนอย่างเดียว" ไม่กระทบคิวหมุนเวียน</div></div>' +
+      '<select class="fld" id="swa">' + opt(people, f.swA, 'คนที่ 1') + '</select>' +
+      '<select class="fld" id="swda">' + opt(da, f.swDa, f.swA ? (da.length ? 'วันที่คนที่ 1 เข้าเวร' : 'ไม่มีเวรล่วงหน้า') : 'เลือกคนที่ 1 ก่อน') + '</select>' +
+      '<select class="fld" id="swb">' + opt(people, f.swB, 'คนที่ 2') + '</select>' +
+      '<select class="fld" id="swdb">' + opt(db, f.swDb, f.swB ? 'รับเวรแทนอย่างเดียว' : 'เลือกคนที่ 2 ก่อน') + '</select>' +
+      '<button type="button" class="btn" data-act="addswap"' + (ok ? '' : ' disabled') + '>เพิ่มสลับเวร</button>';
+    var items = swapList();
+    if (!items.length) h += '<div style="font-size:14px;color:#8A857C">ยังไม่มีรายการ</div>';
+    items.forEach(function (w) {
+      h += '<div class="lrow" style="justify-content:space-between"><div style="display:flex;flex-direction:column;gap:3px;min-width:0"><span style="font-size:14px;line-height:1.5">' + swapText(w) + '</span>' + (swapOk(w) ? '' : '<span style="font-size:12px;color:#8A857C">ไม่มีผลแล้ว (วันที่ผ่านไปหรือตารางเปลี่ยน)</span>') + '</div><button type="button" class="btn" style="flex:none;background:#fff;color:#8C2B2B;border:1px solid #D9C2B8" data-act="delswap" data-v="' + esc(w.id) + '">ลบ</button></div>';
     });
     return h + '</section>';
   }
@@ -723,6 +782,7 @@
     });
     h += '</section>';
     h += dongAdminHtml();
+    h += swapAdminHtml();
     // เพิ่มคน
     h += '<section class="card" style="gap:12px"><div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><h2 style="margin:0;font-family:\'Noto Serif Thai\',serif;font-size:20px;font-weight:600">เพิ่มคน</h2><span style="font-size:13px;color:#8A857C">กำลังพลใหม่</span></div>' +
       '<div style="font-size:12px;line-height:1.5;color:#8A857C">ใส่ยศ ชื่อ นามสกุล แล้วเลือกว่าจะอยู่ส่วนไหน ถ้าเข้ารายชื่อหมุนเวียน ชื่อจะต่อท้ายคิว</div>' +
@@ -801,6 +861,10 @@
     var dgk = $('#dgk'); if (dgk) dgk.onchange = function () { st.form.dKey = dgk.value; render(); };
     var dgf = $('#dgf'); if (dgf) dgf.onchange = function () { st.form.dFrom = dgf.value; if (!st.form.dTo || st.form.dTo < dgf.value) st.form.dTo = dgf.value; render(); };
     var dgt = $('#dgt'); if (dgt) dgt.onchange = function () { st.form.dTo = dgt.value; render(); };
+    var swa = $('#swa'); if (swa) swa.onchange = function () { st.form.swA = swa.value; st.form.swDa = ''; render(); };
+    var swda = $('#swda'); if (swda) swda.onchange = function () { st.form.swDa = swda.value; render(); };
+    var swb = $('#swb'); if (swb) swb.onchange = function () { st.form.swB = swb.value; st.form.swDb = ''; render(); };
+    var swdb = $('#swdb'); if (swdb) swdb.onchange = function () { st.form.swDb = swdb.value; render(); };
     var nn = $('#nn'); if (nn) nn.oninput = function () { st.form.nName = nn.value; st.form.nErr = ''; };
     var nd = $('#nd'); if (nd) nd.onchange = function () { st.form.nDest = nd.value; };
     var trn = $('#trn'); if (trn) trn.oninput = function () { st.form.trNote = trn.value; };
@@ -845,6 +909,15 @@
         f.dKey = ''; f.dFrom = ''; f.dTo = '';
       }, 'เพิ่มดองเวรแล้ว');
     }
+    else if (a === 'addswap') {
+      if (!f.swA || !f.swB || f.swA === f.swB || !f.swDa) return;
+      mutate(function () {
+        var c = st.data.config; c.swap = (c.swap || []).slice();
+        c.swap.push({ id: 'w' + Date.now().toString(36), a: f.swA, da: f.swDa, b: f.swB, db: f.swDb || '' });
+        f.swA = ''; f.swDa = ''; f.swB = ''; f.swDb = '';
+      }, 'เพิ่มสลับเวรแล้ว');
+    }
+    else if (a === 'delswap') mutate(function () { st.data.config.swap = (st.data.config.swap || []).filter(function (w) { return w.id !== v; }); });
     else if (a === 'deldong') mutate(function () { st.data.config.dong = (st.data.config.dong || []).filter(function (g) { return g.id !== v; }); });
     else if (a === 'delleave') mutate(function () { st.data.leaves = st.data.leaves.filter(function (l) { return l.id !== v; }); });
     else if (a === 'addperson') {
@@ -868,7 +941,7 @@
     else if (a === 'ret') mutate(function () { var p = st.byKey[v]; p.section = home(p); p.note = ''; });
     else if (a === 'delperson') {
       if (!confirm('ลบชื่อนี้ออกจากระบบ?')) return;
-      mutate(function () { st.data.people = st.data.people.filter(function (p) { return p.key !== v; }); st.data.leaves = st.data.leaves.filter(function (l) { return l.key !== v; }); st.data.config.dong = (st.data.config.dong || []).filter(function (g) { return g.key !== v; }); });
+      mutate(function () { st.data.people = st.data.people.filter(function (p) { return p.key !== v; }); st.data.leaves = st.data.leaves.filter(function (l) { return l.key !== v; }); st.data.config.dong = (st.data.config.dong || []).filter(function (g) { return g.key !== v; }); st.data.config.swap = (st.data.config.swap || []).filter(function (w) { return w.a !== v && w.b !== v; }); });
     }
     else if (a === 'chpw') {
       var op = ($('#op') || {}).value, np = ($('#np') || {}).value;

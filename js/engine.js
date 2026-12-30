@@ -50,8 +50,8 @@
       return null;
     }
     function blockedAbs(id, a) { return coreBlocked(id) || !!leaveAtAbs(id, a); }
-    // ดองเวร: กำหนดคนขึ้น สว. แทนคิวในวันที่ระบุ (ไม่ใช้กับ 4 คนชุดสลับ) คิวเดิมไม่ถูกใช้ จึงขยับไปรอบถัดไป
-    var DG = ((config && config.dong) || []).filter(function (g) { return g && byKey[g.key] && CORE.indexOf(g.key) < 0 && byKey[g.key].section !== 'tr'; })
+    // ดองเวร: กำหนดคนขึ้น สว. แทนคิวในวันที่ระบุ (เลือก 4 คนชุดสลับได้ด้วย แต่วันของชุดสลับเองจะถูกข้าม) คิวเดิมไม่ถูกใช้ จึงขยับไปรอบถัดไป
+    var DG = ((config && config.dong) || []).filter(function (g) { return g && byKey[g.key] && byKey[g.key].section !== 'tr'; })
       .map(function (g) { return { id: g.id, key: g.key, a1: absOfIso(g.from), a2: absOfIso(g.to) }; });
     function dongAt(a) {
       for (var i = 0; i < DG.length; i++) if (a >= DG[i].a1 && a <= DG[i].a2 && !leaveAtAbs(DG[i].key, a)) return DG[i].key;
@@ -114,15 +114,18 @@
     var LK = (config && config.lock && config.lock.upTo) ? config.lock : null;
     var lockAbs = LK ? absOfIso(LK.upTo) : 0;
     var captured = null;
-    function snap(upTo) {
+    function stState() {
+      function qs(q) { return { ptr: q.ptr, key: q.list.length ? q.list[q.ptr % q.list.length] : '', owed: q.owed.slice() }; }
+      return { idx: idx, w: qs(Q.w), g: qs(Q.g), svCnt: { A: svCnt.A, B: svCnt.B }, curSv: { A: curSv.A || '', B: curSv.B || '' } };
+    }
+    function daysUpTo(upTo) {
       var days = {};
       for (var x = 1; x <= upTo; x++) {
         var mx = months[monthIdxOf(x)], dx = x - mx.base, Ox = out[mx.key];
         if (Ox.svD[dx]) days[x] = Ox.svD[dx].id + '|' + (Ox.svD[dx].type === 'sp' ? 'p' : 'v') + (Ox.svD[dx].dg ? '|d' + (Ox.svD[dx].ast ? '|' + Ox.svD[dx].ast : '') : '');
         else if (Ox.bk[dx]) days[x] = 'b:' + Ox.bk[dx].join(',');
       }
-      function qs(q) { return { ptr: q.ptr, key: q.list.length ? q.list[q.ptr % q.list.length] : '', owed: q.owed.slice() }; }
-      return { days: days, st: { idx: idx, w: qs(Q.w), g: qs(Q.g), svCnt: { A: svCnt.A, B: svCnt.B }, curSv: { A: curSv.A || '', B: curSv.B || '' } } };
+      return days;
     }
     function restore(st) {
       idx = st.idx; svCnt = { A: st.svCnt.A, B: st.svCnt.B };
@@ -134,7 +137,7 @@
       });
     }
     for (var a = 1; a <= lastAbs; a++) {
-      if (cap && a === cap + 1) captured = snap(cap);
+      if (cap && a === cap + 1) captured = { st: stState() };
       var mo = months[monthIdxOf(a)];
       var d = a - mo.base;
       var O = out[mo.key];
@@ -193,7 +196,39 @@
       }
     }
 
-    if (cap && !captured && cap >= lastAbs) captured = snap(Math.min(cap, lastAbs));
+    // ---- สลับเวร: แต่ละฝั่งเป็นการเปลี่ยนตัวคนขึ้นเวรในวันนั้น (ไม่กระทบคิวหมุนเวียน) ----
+    (function () {
+      var SW = (config && config.swap) || [];
+      function slotOf(iso0, key) {
+        if (!iso0 || !key) return null;
+        var x = absOfIso(iso0);
+        if (x < 1 || x > lastAbs || x <= lockAbs) return null;
+        var mx = months[monthIdxOf(x)], dx = x - mx.base, e = out[mx.key].svD[dx];
+        if (!e) return null;
+        if (e.id === key) return { e: e, f: 'id', O: out[mx.key], x: x };
+        if (e.ast === key) return { e: e, f: 'ast', O: out[mx.key], x: x };
+        return null;
+      }
+      function put(sl, to) {
+        if (!sl || !byKey[to] || byKey[to].section === 'tr') return;
+        if (leaveAtAbs(to, sl.x)) return;
+        if ((sl.f === 'id' && sl.e.ast === to) || (sl.f === 'ast' && sl.e.id === to)) return;
+        sl.e[sl.f] = to;
+        if (sl.f === 'id') {
+          sl.e.type = (CORE.indexOf(to) < 0 && effQ(byKey[to]) === 'g') ? 'sp' : 'sv';
+          if (!sl.e.ast) delete sl.e.dg;
+        }
+        if (CORE.indexOf(to) < 0 && sl.O.assigned.indexOf(to) < 0) sl.O.assigned.push(to);
+      }
+      SW.forEach(function (w) {
+        if (!w || !w.a || !w.b || w.a === w.b || !byKey[w.a] || !byKey[w.b]) return;
+        var sa = slotOf(w.da, w.a), sb = slotOf(w.db, w.b);
+        put(sa, w.b);
+        put(sb, w.a);
+      });
+    })();
+    if (captured) captured.days = daysUpTo(cap);
+    if (cap && !captured && cap >= lastAbs) captured = { st: stState(), days: daysUpTo(Math.min(cap, lastAbs)) };
     var res = {};
     months.forEach(function (mo) {
       var O = out[mo.key];
